@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>VALORANT 3D Web - Taktiksel FPS Oyunu</title>
+    <!-- Google Fonts: Inter & Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800;900&family=Inter:wght@300;400;500;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="game-container">
+      <!-- 3D Render Canvas -->
+      <canvas id="game-canvas"></canvas>
+
+      <!-- Crosshair (Nişangah) -->
+      <div id="crosshair-container">
+        <div class="crosshair-dot"></div>
+        <div class="crosshair-line horizontal left"></div>
+        <div class="crosshair-line horizontal right"></div>
+        <div class="crosshair-line vertical top"></div>
+        <div class="crosshair-line vertical bottom"></div>
+      </div>
+
+      <!-- Oyun İçi HUD (Göstergeler) -->
+      <div id="ui-hud" class="hidden">
+        <!-- Üst Panel: Skor, Süre ve Round -->
+        <div class="hud-top">
+          <div class="team-score score-attacker" id="score-attackers">0</div>
+          <div class="round-timer-container">
+            <div id="round-phase" class="round-phase-text">SATIN ALMA EVRESİ</div>
+            <div id="round-timer" class="round-timer-text">0:30</div>
+          </div>
+          <div class="team-score score-defender" id="score-defenders">0</div>
+        </div>
+
+        <!-- Sağ Üst: Kill Feed (Öldürme Akışı) -->
+        <div id="kill-feed" class="kill-feed-container"></div>
+
+        <!-- Orta Bildirimler (Spike Durumu vb.) -->
+        <div id="alert-banner" class="alert-banner hidden">
+          <div id="alert-title">SPIKE YERLEŞTİRİLDİ</div>
+          <div id="alert-subtitle">Hemen imha et!</div>
+        </div>
+
+        <!-- Spike Kurma / Çözme İlerleme Çubuğu -->
+        <div id="progress-container" class="progress-container hidden">
+          <div id="progress-label">SPIKE ÇÖZÜLÜYOR...</div>
+          <div class="progress-bar-bg">
+            <div id="progress-bar-fill" class="progress-bar-fill"></div>
+          </div>
+        </div>
+
+        <!-- Alt Sol: Can ve Kalkan (HP & Shield) -->
+        <div class="hud-bottom-left">
+          <div class="shield-container">
+            <div class="shield-icon">🛡️</div>
+            <div class="shield-bar-wrapper">
+              <div id="shield-bar-fill" class="shield-bar-fill" style="width: 100%;"></div>
+              <span id="shield-text">50</span>
+            </div>
+          </div>
+          <div class="health-container">
+            <span class="hp-label">HP</span>
+            <div class="health-bar-wrapper">
+              <div id="health-bar-fill" class="health-bar-fill" style="width: 100%;"></div>
+              <span id="health-text">100</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alt Orta: Yetenekler (Abilities) -->
+        <div class="hud-bottom-center">
+          <!-- Brimstone Smoke (Q) -->
+          <div class="ability-slot" id="ability-q">
+            <span class="ability-key">Q</span>
+            <div class="ability-icon">☁️</div>
+            <div class="ability-charges" id="charges-q">••</div>
+            <div class="ability-name">DUMAN</div>
+          </div>
+          <!-- Jett Dash (E) -->
+          <div class="ability-slot signature" id="ability-e">
+            <span class="ability-key">E</span>
+            <div class="ability-icon">⚡</div>
+            <div class="ability-charges" id="charges-e">•</div>
+            <div class="ability-name">RÜZGAR</div>
+          </div>
+          <!-- Sage Wall (C) -->
+          <div class="ability-slot" id="ability-c">
+            <span class="ability-key">C</span>
+            <div class="ability-icon">❄️</div>
+            <div class="ability-charges" id="charges-c">•</div>
+            <div class="ability-name">BARİYER</div>
+          </div>
+        </div>
+
+        <!-- Alt Sağ: Silah ve Mermi (Weapons & Ammo) -->
+        <div class="hud-bottom-right">
+          <div class="weapon-info-container">
+            <div id="active-weapon-name" class="weapon-name">VANDAL</div>
+            <div class="ammo-container">
+              <span id="ammo-clip">30</span>
+              <span class="ammo-slash">/</span>
+              <span id="ammo-reserve" class="ammo-reserve">90</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ekran Ortasında Hasar Efekti -->
+        <div id="damage-vignette" class="damage-vignette"></div>
+        <div id="hitmarker" class="hitmarker">╳</div>
+      </div>
+
+      <!-- Satın Alma Menüsü (B) -->
+      <div id="buy-menu" class="buy-menu-overlay hidden">
+        <div class="buy-menu-header">
+          <h2>SATIN ALMA EVRESİ</h2>
+          <div class="buy-menu-money">Kalan Para: <span id="buy-menu-cash">$800</span></div>
+        </div>
+        
+        <div class="buy-menu-sections">
+          <!-- Silahlar -->
+          <div class="buy-section">
+            <h3>SİLAHLAR</h3>
+            <div class="buy-card" data-item="classic">
+              <div class="card-name">Classic</div>
+              <div class="card-type">Tabanca</div>
+              <div class="card-price">Ücretsiz</div>
+            </div>
+            <div class="buy-card" data-item="vandal">
+              <div class="card-name">Vandal</div>
+              <div class="card-type">Tüfek</div>
+              <div class="card-price">$2,900</div>
+            </div>
+          </div>
+
+          <!-- Kalkanlar -->
+          <div class="buy-section">
+            <h3>ZIRH</h3>
+            <div class="buy-card" data-item="heavy-armor">
+              <div class="card-name">Ağır Zırh (+50 HP)</div>
+              <div class="card-type">Kalkan</div>
+              <div class="card-price">$1,000</div>
+            </div>
+          </div>
+
+          <!-- Yetenekler -->
+          <div class="buy-section">
+            <h3>YETENEKLER</h3>
+            <div class="buy-card" data-item="smoke">
+              <div class="card-name">Brimstone Dumanı</div>
+              <div class="card-type">Q Yeteneği (+1 Yük)</div>
+              <div class="card-price">$100</div>
+            </div>
+            <div class="buy-card" data-item="dash">
+              <div class="card-name">Jett Rüzgarı</div>
+              <div class="card-type">E Yeteneği (+1 Yük)</div>
+              <div class="card-price">$150</div>
+            </div>
+            <div class="buy-card" data-item="wall">
+              <div class="card-name">Sage Bariyeri</div>
+              <div class="card-type">C Yeteneği (+1 Yük)</div>
+              <div class="card-price">$200</div>
+            </div>
+          </div>
+        </div>
+        
+        <div class="buy-menu-footer">
+          <p>Kapatmak için <kbd>B</kbd> veya <kbd>ESC</kbd> tuşuna basın.</p>
+        </div>
+      </div>
+
+      <!-- Giriş / Kilitlenme Ekranı (Click to Play) -->
+      <div id="instructions" class="fullscreen-overlay">
+        <div class="logo">VALORANT <span class="accent">WEB</span></div>
+        <div class="play-btn">OYNAMAK İÇİN TIKLA</div>
+        <div class="controls-guide">
+          <div class="guide-column">
+            <h3>KONTROLLER</h3>
+            <p><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> : Hareket</p>
+            <p><kbd>MOUSE</kbd> : Bakış / Hedef</p>
+            <p><kbd>SOL TIK</kbd> : Ateş Et</p>
+            <p><kbd>SAĞ TIK</kbd> : Dürbün / Zoom</p>
+            <p><kbd>R</kbd> : Şarjör Değiştir</p>
+            <p><kbd>SPACE</kbd> : Zıpla</p>
+            <p><kbd>SHIFT</kbd> : Sessiz Yürüme</p>
+          </div>
+          <div class="guide-column">
+            <h3>YETENEKLER / SİLAH</h3>
+            <p><kbd>1</kbd> <kbd>2</kbd> : Vandal / Classic Değiştir</p>
+            <p><kbd>B</kbd> : Satın Alma Menüsü</p>
+            <p><kbd>Q</kbd> : Duman At (Brimstone)</p>
+            <p><kbd>E</kbd> : Hızlı Atıl (Jett Dash)</p>
+            <p><kbd>C</kbd> : Bariyer Koy (Sage Duvarı)</p>
+            <p><kbd>4</kbd> : Spike Kur / Çöz (Basılı Tut)</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Raunt Bitiş Ekranı (Victory / Defeat) -->
+      <div id="round-end-overlay" class="fullscreen-overlay hidden">
+        <div id="round-result-title" class="victory-text">RAUNT KAZANILDI</div>
+        <div id="round-result-reason">Tüm düşmanlar elendi</div>
+        <div class="round-end-stats">
+          <div>Skor: <span id="round-end-score">0 - 0</span></div>
+          <div>Para Ödülü: <span id="round-end-cash">+$3,000</span></div>
+        </div>
+        <div class="loading-next-round">Yeni raunt başlıyor...</div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>

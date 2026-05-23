@@ -1,0 +1,819 @@
+:root {
+  --color-bg-dark: #0f1923; /* Valorant Dark Antrasit */
+  --color-red: #ff4655; /* Valorant Red */
+  --color-green: #00f09a; /* Defuse/Green */
+  --color-blue: #00e1ff; /* Sage Ice / Shield */
+  --color-text-light: #ece8e1; /* Off-white */
+  --color-text-dark: #768079;
+  --font-title: 'Outfit', sans-serif;
+  --font-body: 'Inter', sans-serif;
+  --glass-bg: rgba(15, 25, 35, 0.65);
+  --glass-border: rgba(236, 232, 225, 0.1);
+  --glass-glow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  --glass-blur: blur(12px);
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+}
+
+body, html {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background-color: var(--color-bg-dark);
+  font-family: var(--font-body);
+  color: var(--color-text-light);
+}
+
+/* Konteyner */
+#game-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* Gizleme sınıfı */
+.hidden {
+  display: none !important;
+}
+
+/* Nişangah (Crosshair) */
+#crosshair-container {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  z-index: 10;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  transition: opacity 0.15s ease;
+}
+
+#crosshair-container.ads-hidden {
+  opacity: 0;
+}
+
+.crosshair-dot {
+  width: 3px;
+  height: 3px;
+  background-color: #00f09a;
+  border-radius: 50%;
+  position: absolute;
+  box-shadow: 0 0 4px rgba(0, 240, 154, 0.9);
+}
+
+.crosshair-line {
+  position: absolute;
+  background-color: #00f09a;
+  box-shadow: 0 0 4px rgba(0, 240, 154, 0.6);
+}
+
+.crosshair-line.horizontal {
+  width: 10px;
+  height: 2px;
+  transition: transform 0.08s ease;
+}
+
+.crosshair-line.vertical {
+  width: 2px;
+  height: 10px;
+  transition: transform 0.08s ease;
+}
+
+.crosshair-line.left  { transform: translateX(-12px); }
+.crosshair-line.right { transform: translateX(12px); }
+.crosshair-line.top   { transform: translateY(-12px); }
+.crosshair-line.bottom{ transform: translateY(12px); }
+
+/* Ateş edildiğindeki saçılma animasyonu */
+#crosshair-container.firing .left  { transform: translateX(-20px); }
+#crosshair-container.firing .right { transform: translateX(20px); }
+#crosshair-container.firing .top   { transform: translateY(-20px); }
+#crosshair-container.firing .bottom{ transform: translateY(20px); }
+
+/* HUD Üst Kısım: Süre, Skorlar */
+.hud-top {
+  position: absolute;
+  top: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  z-index: 5;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-glow);
+  padding: 10px 30px;
+  border-radius: 4px;
+}
+
+.team-score {
+  font-family: var(--font-title);
+  font-size: 2.2rem;
+  font-weight: 900;
+  width: 40px;
+  text-align: center;
+}
+
+.score-attacker {
+  color: var(--color-red);
+  text-shadow: 0 0 10px rgba(255, 70, 85, 0.5);
+}
+
+.score-defender {
+  color: var(--color-blue);
+  text-shadow: 0 0 10px rgba(0, 225, 255, 0.5);
+}
+
+.round-timer-container {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 140px;
+}
+
+.round-phase-text {
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.15em;
+  color: var(--color-text-dark);
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+.round-timer-text {
+  font-family: var(--font-title);
+  font-size: 1.8rem;
+  font-weight: 800;
+  letter-spacing: 0.05em;
+}
+
+/* Kill Feed (Sağ Üst) */
+.kill-feed-container {
+  position: absolute;
+  top: 25px;
+  right: 25px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 5;
+  pointer-events: none;
+}
+
+.kill-feed-item {
+  background: rgba(15, 25, 35, 0.8);
+  border-left: 3px solid var(--color-red);
+  padding: 8px 15px;
+  border-radius: 0 4px 4px 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  animation: slideInRight 0.3s ease-out forwards, fadeOut 4s ease-in 2s forwards;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.kill-feed-killer { color: var(--color-red); }
+.kill-feed-victim { color: var(--color-blue); }
+.kill-feed-weapon { font-size: 0.75rem; color: var(--color-text-dark); background: rgba(255, 255, 255, 0.1); padding: 2px 6px; border-radius: 2px; }
+
+/* Bildirim Bandı (Orta) */
+.alert-banner {
+  position: absolute;
+  top: 15%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  background: rgba(255, 70, 85, 0.15);
+  border-top: 2px solid var(--color-red);
+  border-bottom: 2px solid var(--color-red);
+  padding: 15px 60px;
+  z-index: 5;
+  pointer-events: none;
+  animation: pulseWarning 1.5s infinite alternate;
+}
+
+.alert-banner #alert-title {
+  font-family: var(--font-title);
+  font-size: 2rem;
+  font-weight: 900;
+  color: var(--color-red);
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 10px rgba(255, 70, 85, 0.5);
+}
+
+.alert-banner #alert-subtitle {
+  font-size: 0.9rem;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  color: var(--color-text-light);
+  margin-top: 4px;
+}
+
+/* İlerleme Çubuğu (Spike Kurma / Çözme) */
+.progress-container {
+  position: absolute;
+  top: 65%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 320px;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  padding: 12px;
+  border-radius: 4px;
+  text-align: center;
+  z-index: 5;
+  box-shadow: var(--glass-glow);
+}
+
+#progress-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  margin-bottom: 8px;
+  color: var(--color-text-light);
+}
+
+.progress-bar-bg {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.1);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.progress-bar-fill {
+  width: 0%;
+  height: 100%;
+  background: var(--color-green);
+  border-radius: 3px;
+  box-shadow: 0 0 8px var(--color-green);
+  transition: width 0.1s linear;
+}
+
+/* Can ve Zırh (Sol Alt) */
+.hud-bottom-left {
+  position: absolute;
+  bottom: 25px;
+  left: 25px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 5;
+}
+
+.health-container, .shield-container {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  padding: 8px 18px;
+  border-radius: 4px;
+  box-shadow: var(--glass-glow);
+  min-width: 220px;
+}
+
+.hp-label {
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: 1.1rem;
+  color: var(--color-red);
+}
+
+.shield-icon {
+  font-size: 1.2rem;
+}
+
+.health-bar-wrapper, .shield-bar-wrapper {
+  flex-grow: 1;
+  height: 14px;
+  background: rgba(255, 255, 255, 0.08);
+  border-radius: 2px;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+}
+
+.health-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #ff4655, #ff7b87);
+  box-shadow: 0 0 10px rgba(255, 70, 85, 0.4);
+  transition: width 0.15s ease-out;
+}
+
+.shield-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #00e1ff, #7bf1ff);
+  box-shadow: 0 0 10px rgba(0, 225, 255, 0.4);
+  transition: width 0.15s ease-out;
+}
+
+#health-text, #shield-text {
+  position: absolute;
+  right: 8px;
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+  font-weight: 800;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+}
+
+/* Yetenekler (Alt Orta) */
+.hud-bottom-center {
+  position: absolute;
+  bottom: 25px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 15px;
+  z-index: 5;
+}
+
+.ability-slot {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  width: 75px;
+  height: 75px;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  box-shadow: var(--glass-glow);
+  transition: transform 0.1s ease, border-color 0.15s ease;
+}
+
+.ability-slot.active {
+  border-color: var(--color-red);
+  box-shadow: 0 0 12px rgba(255, 70, 85, 0.3);
+  transform: scale(1.05);
+}
+
+.ability-slot.signature {
+  border-bottom: 2px solid var(--color-red);
+}
+
+.ability-key {
+  position: absolute;
+  top: 4px;
+  left: 6px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: var(--color-text-dark);
+  background: rgba(255, 255, 255, 0.08);
+  padding: 1px 4px;
+  border-radius: 2px;
+}
+
+.ability-icon {
+  font-size: 1.6rem;
+  margin-bottom: 2px;
+}
+
+.ability-charges {
+  font-size: 0.8rem;
+  color: var(--color-red);
+  letter-spacing: 0.1em;
+  font-weight: bold;
+}
+
+.ability-name {
+  font-size: 0.55rem;
+  font-weight: 700;
+  color: var(--color-text-dark);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* Silah ve Mermi (Sağ Alt) */
+.hud-bottom-right {
+  position: absolute;
+  bottom: 25px;
+  right: 25px;
+  z-index: 5;
+}
+
+.weapon-info-container {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  padding: 15px 25px;
+  border-radius: 4px;
+  box-shadow: var(--glass-glow);
+  text-align: right;
+  min-width: 180px;
+}
+
+.weapon-name {
+  font-family: var(--font-title);
+  font-size: 0.8rem;
+  font-weight: 800;
+  color: var(--color-text-dark);
+  letter-spacing: 0.1em;
+  margin-bottom: 4px;
+}
+
+.ammo-container {
+  font-family: var(--font-title);
+  font-size: 2.4rem;
+  font-weight: 900;
+  line-height: 1;
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+}
+
+.ammo-slash {
+  font-size: 1.5rem;
+  color: var(--color-text-dark);
+  margin: 0 4px;
+}
+
+.ammo-reserve {
+  font-size: 1.4rem;
+  color: var(--color-text-dark);
+}
+
+/* Hasar Vignette Efekti (Ekran Kenarlarında Kırmızılık) */
+.damage-vignette {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  box-shadow: inset 0 0 80px rgba(255, 70, 85, 0);
+  z-index: 2;
+  transition: box-shadow 0.1s ease;
+}
+
+.damage-vignette.active {
+  box-shadow: inset 0 0 100px rgba(255, 70, 85, 0.75);
+  animation: flashRed 0.2s ease-out;
+}
+
+/* Hitmarker */
+.hitmarker {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 1.2rem;
+  color: #fff;
+  pointer-events: none;
+  z-index: 9;
+  opacity: 0;
+  text-shadow: 0 0 4px rgba(0, 0, 0, 0.8);
+}
+
+.hitmarker.active {
+  animation: hitmarkerAnim 0.15s ease-out;
+}
+
+/* Satın Alma Menüsü (Shop Overlay) */
+.buy-menu-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(10, 15, 20, 0.85);
+  backdrop-filter: blur(20px);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  padding: 40px 60px;
+}
+
+.buy-menu-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.05);
+  padding-bottom: 20px;
+  margin-bottom: 30px;
+}
+
+.buy-menu-header h2 {
+  font-family: var(--font-title);
+  font-size: 2.2rem;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+  color: var(--color-red);
+}
+
+.buy-menu-money {
+  font-family: var(--font-title);
+  font-size: 2rem;
+  font-weight: 800;
+  color: var(--color-green);
+  text-shadow: 0 0 10px rgba(0, 240, 154, 0.3);
+}
+
+.buy-menu-sections {
+  flex-grow: 1;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.2fr;
+  gap: 40px;
+}
+
+.buy-section {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.buy-section h3 {
+  font-family: var(--font-title);
+  font-size: 1.1rem;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  color: var(--color-text-dark);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  padding-bottom: 8px;
+}
+
+.buy-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(236, 232, 225, 0.08);
+  padding: 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  overflow: hidden;
+}
+
+.buy-card:hover {
+  background: rgba(255, 70, 85, 0.04);
+  border-color: var(--color-red);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(255, 70, 85, 0.15);
+}
+
+.buy-card.disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  pointer-events: none;
+}
+
+.buy-card.owned {
+  border-color: var(--color-green);
+  background: rgba(0, 240, 154, 0.03);
+}
+
+.buy-card.owned::after {
+  content: "ALINDI";
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  font-size: 0.6rem;
+  font-weight: 800;
+  color: var(--color-green);
+  background: rgba(0, 240, 154, 0.15);
+  padding: 2px 6px;
+  border-radius: 2px;
+}
+
+.card-name {
+  font-family: var(--font-title);
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.card-type {
+  font-size: 0.75rem;
+  color: var(--color-text-dark);
+  margin-bottom: 15px;
+}
+
+.card-price {
+  font-family: var(--font-title);
+  font-size: 1.1rem;
+  font-weight: 800;
+  color: var(--color-text-light);
+  align-self: flex-start;
+}
+
+.buy-card:hover .card-price {
+  color: var(--color-red);
+}
+
+.buy-card.owned:hover .card-price {
+  color: var(--color-green);
+}
+
+.buy-menu-footer {
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--color-text-dark);
+  margin-top: 20px;
+  border-top: 1px solid rgba(255, 255, 255, 0.05);
+  padding-top: 15px;
+}
+
+/* Tam Ekran Katmanları (Başlangıç ve Raunt Bitişi) */
+.fullscreen-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(10, 15, 20, 0.95);
+  backdrop-filter: blur(15px);
+  z-index: 200;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  animation: fadeIn 0.3s ease-out;
+}
+
+.logo {
+  font-family: var(--font-title);
+  font-size: 3.5rem;
+  font-weight: 900;
+  letter-spacing: 0.15em;
+  margin-bottom: 30px;
+  text-shadow: 0 0 20px rgba(255, 70, 85, 0.3);
+}
+
+.logo .accent {
+  color: var(--color-red);
+  position: relative;
+}
+
+.play-btn {
+  background: var(--color-red);
+  color: var(--color-text-light);
+  font-family: var(--font-title);
+  font-size: 1.4rem;
+  font-weight: 900;
+  padding: 15px 50px;
+  border-radius: 4px;
+  cursor: pointer;
+  letter-spacing: 0.1em;
+  box-shadow: 0 0 30px rgba(255, 70, 85, 0.4);
+  transition: all 0.2s ease-out;
+  border: 1px solid transparent;
+  margin-bottom: 40px;
+}
+
+.play-btn:hover {
+  background: transparent;
+  border-color: var(--color-red);
+  box-shadow: 0 0 40px rgba(255, 70, 85, 0.6);
+  transform: scale(1.05);
+}
+
+.controls-guide {
+  display: flex;
+  gap: 60px;
+  max-width: 800px;
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  padding: 30px 40px;
+  border-radius: 6px;
+}
+
+.guide-column h3 {
+  font-family: var(--font-title);
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--color-red);
+  margin-bottom: 15px;
+  letter-spacing: 0.05em;
+}
+
+.guide-column p {
+  font-size: 0.85rem;
+  color: #a0a8a3;
+  margin-bottom: 10px;
+  line-height: 1.6;
+}
+
+kbd {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 3px;
+  box-shadow: 0 1px 0 rgba(0,0,0,0.2);
+  color: #fff;
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.4;
+  padding: 2px 6px;
+  margin: 0 2px;
+}
+
+/* Raunt Bitiş Ekranı */
+.victory-text {
+  font-family: var(--font-title);
+  font-size: 4rem;
+  font-weight: 900;
+  color: var(--color-green);
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 30px rgba(0, 240, 154, 0.4);
+  animation: scaleUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+.defeat-text {
+  font-family: var(--font-title);
+  font-size: 4rem;
+  font-weight: 900;
+  color: var(--color-red);
+  letter-spacing: 0.1em;
+  text-shadow: 0 0 30px rgba(255, 70, 85, 0.4);
+  animation: scaleUp 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+}
+
+#round-result-reason {
+  font-size: 1.2rem;
+  font-weight: 500;
+  color: var(--color-text-dark);
+  margin-top: 10px;
+  margin-bottom: 30px;
+}
+
+.round-end-stats {
+  display: flex;
+  gap: 40px;
+  font-family: var(--font-title);
+  font-size: 1.6rem;
+  font-weight: 800;
+  margin-bottom: 40px;
+}
+
+.round-end-stats span {
+  color: var(--color-green);
+}
+
+.loading-next-round {
+  font-size: 0.9rem;
+  color: var(--color-text-dark);
+  letter-spacing: 0.05em;
+  animation: flashSlow 1.5s infinite;
+}
+
+/* Animasyon Tanımları */
+@keyframes slideInRight {
+  from { transform: translateX(100%); opacity: 0; }
+  to { transform: translateX(0); opacity: 1; }
+}
+
+@keyframes fadeOut {
+  to { opacity: 0; transform: translateY(-10px); }
+}
+
+@keyframes pulseWarning {
+  from { opacity: 0.9; box-shadow: 0 0 10px rgba(255, 70, 85, 0.2); }
+  to { opacity: 1; box-shadow: 0 0 30px rgba(255, 70, 85, 0.5); }
+}
+
+@keyframes flashRed {
+  0% { box-shadow: inset 0 0 10px rgba(255, 70, 85, 0.5); }
+  50% { box-shadow: inset 0 0 100px rgba(255, 70, 85, 0.85); }
+  100% { box-shadow: inset 0 0 10px rgba(255, 70, 85, 0); }
+}
+
+@keyframes hitmarkerAnim {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.6); }
+  100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2); }
+}
+
+@keyframes scaleUp {
+  from { transform: scale(0.8); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes flashSlow {
+  0%, 100% { opacity: 0.4; }
+  50% { opacity: 1; }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
